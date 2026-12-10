@@ -1,0 +1,502 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: fail closed on all unmatched paths
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidItemType(t) {
+      return t in [
+        'card',
+        'idea',
+        'note',
+        'moodboard',
+        'prompt',
+        'chain',
+        'project',
+        'skill',
+        'roadmap',
+        'habit',
+        'decision',
+        'subject',
+        'deck',
+        'template',
+        'production',
+        'scene',
+        'shot',
+        'take',
+        'character',
+        'location',
+        'look',
+        'recipe',
+        'failure',
+        'journal_entry',
+        'screenplay',
+        'prop'
+      ];
+    }
+
+    function isValidEventType(t) {
+      return t in [
+        'created',
+        'moved',
+        'completed',
+        'reopened',
+        'checklist_checked',
+        'checklist_unchecked',
+        'edited',
+        'archived',
+        'focus_finished',
+        'habit_completed',
+        'flashcard_reviewed',
+        'journal_entry_logged'
+      ];
+    }
+
+    function isValidStringList(val, maxItems, maxItemLen) {
+      return val is list &&
+        val.size() <= maxItems &&
+        (val.size() == 0 || (val[0] is string && val[0].size() <= maxItemLen));
+    }
+
+    function isValidWorkspaceItem(data, itemId) {
+      return data.keys().hasAll([
+          'id',
+          'type',
+          'title',
+          'body',
+          'tags',
+          'links',
+          'createdAt',
+          'updatedAt',
+          'archivedAt',
+          'data'
+        ]) &&
+        data.keys().hasOnly([
+          'id',
+          'type',
+          'title',
+          'body',
+          'tags',
+          'links',
+          'createdAt',
+          'updatedAt',
+          'archivedAt',
+          'data'
+        ]) &&
+        data.id == itemId &&
+        isValidId(data.id) &&
+        data.type is string &&
+        isValidItemType(data.type) &&
+        data.title is string &&
+        data.title.size() <= 500 &&
+        data.body is string &&
+        data.body.size() <= 900000 &&
+        isValidStringList(data.tags, 20, 64) &&
+        isValidStringList(data.links, 200, 128) &&
+        data.createdAt is number &&
+        data.createdAt >= 0 &&
+        data.updatedAt is number &&
+        data.updatedAt >= 0 &&
+        (data.archivedAt == null || (data.archivedAt is number && data.archivedAt >= 0)) &&
+        data.data is map &&
+        (
+          !(data.type == 'journal_entry' && ('encryptedPayload' in data.data)) ||
+          (
+            data.title == '' &&
+            data.body == '' &&
+            data.tags.size() == 0 &&
+            data.links.size() == 0 &&
+            data.data.keys().hasAll(['encryptedPayload']) &&
+            data.data.keys().hasOnly(['encryptedPayload']) &&
+            data.data.encryptedPayload is map &&
+            data.data.encryptedPayload.keys().hasAll(['v', 'ivBase64', 'ciphertextBase64']) &&
+            data.data.encryptedPayload.keys().hasOnly(['v', 'ivBase64', 'ciphertextBase64']) &&
+            data.data.encryptedPayload.v == 1 &&
+            data.data.encryptedPayload.ivBase64 is string &&
+            data.data.encryptedPayload.ivBase64.size() >= 12 &&
+            data.data.encryptedPayload.ivBase64.size() <= 64 &&
+            data.data.encryptedPayload.ciphertextBase64 is string &&
+            data.data.encryptedPayload.ciphertextBase64.size() >= 16 &&
+            data.data.encryptedPayload.ciphertextBase64.size() <= 900000
+          )
+        );
+    }
+
+    function isValidItemVersion(data, itemId, versionId) {
+      return data.keys().hasAll(['id', 'itemId', 'timestamp', 'summary', 'snapshot']) &&
+        data.keys().hasOnly(['id', 'itemId', 'timestamp', 'summary', 'snapshot', 'kind']) &&
+        data.id == versionId &&
+        isValidId(data.id) &&
+        data.itemId == itemId &&
+        isValidId(data.itemId) &&
+        data.timestamp is number &&
+        data.timestamp >= 0 &&
+        data.summary is string &&
+        data.summary.size() <= 500 &&
+        (!('kind' in data) || data.kind in ['manual', 'auto']) &&
+        data.snapshot is map &&
+        data.snapshot.type is string &&
+        isValidItemType(data.snapshot.type) &&
+        data.snapshot.title is string &&
+        data.snapshot.title.size() <= 500 &&
+        isValidStringList(data.snapshot.tags, 20, 64);
+    }
+
+    function isValidSettingsDoc(data, docId) {
+      return data.keys().hasAll(['key', 'value', 'updatedAt']) &&
+        data.keys().hasOnly(['key', 'value', 'updatedAt']) &&
+        data.key == docId &&
+        isValidId(data.key) &&
+        data.updatedAt is number &&
+        data.updatedAt >= 0;
+    }
+
+    function isValidActivityEvent(data, eventId) {
+      return data.keys().hasAll(['id', 'type', 'timestamp', 'dateIso', 'itemId']) &&
+        data.keys().hasOnly([
+          'id',
+          'type',
+          'timestamp',
+          'dateIso',
+          'itemId',
+          'itemTitle',
+          'fromStage',
+          'toStage',
+          'subtaskTitle',
+          'minutes',
+          'dueDateAtCompletion',
+          'subjectId',
+          'subjectTitle',
+          'deckId'
+        ]) &&
+        data.id == eventId &&
+        isValidId(data.id) &&
+        data.type is string &&
+        isValidEventType(data.type) &&
+        data.timestamp is number &&
+        data.timestamp >= 0 &&
+        data.dateIso is string &&
+        data.dateIso.size() == 10 &&
+        data.dateIso.matches('^\\d{4}-\\d{2}-\\d{2}$') &&
+        data.itemId is string &&
+        data.itemId.size() >= 1 &&
+        data.itemId.size() <= 128 &&
+        (!('itemTitle' in data) || (data.itemTitle is string && data.itemTitle.size() <= 500)) &&
+        (!('fromStage' in data) || (data.fromStage is string && data.fromStage.size() <= 120)) &&
+        (!('toStage' in data) || (data.toStage is string && data.toStage.size() <= 120)) &&
+        (!('subtaskTitle' in data) || (data.subtaskTitle is string && data.subtaskTitle.size() <= 300)) &&
+        (!('minutes' in data) || (data.minutes is number && data.minutes >= 0 && data.minutes <= 1440)) &&
+        (!('dueDateAtCompletion' in data) || (data.dueDateAtCompletion is string && data.dueDateAtCompletion.size() <= 40)) &&
+        (!('subjectId' in data) || (data.subjectId is string && data.subjectId.size() <= 128)) &&
+        (!('subjectTitle' in data) || (data.subjectTitle is string && data.subjectTitle.size() <= 300)) &&
+        (!('deckId' in data) || (data.deckId is string && data.deckId.size() <= 128));
+    }
+
+    function isValidStoredImage(data, imageId) {
+      return data.keys().hasAll([
+          'id',
+          'ownerItemId',
+          'name',
+          'mimeType',
+          'width',
+          'height',
+          'sizeBytes',
+          'dataUrl',
+          'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id',
+          'ownerItemId',
+          'name',
+          'mimeType',
+          'width',
+          'height',
+          'sizeBytes',
+          'dataUrl',
+          'encryptionVersion',
+          'ivBase64',
+          'ciphertextBase64',
+          'createdAt'
+        ]) &&
+        data.id == imageId &&
+        isValidId(data.id) &&
+        data.ownerItemId is string &&
+        data.ownerItemId.size() >= 1 &&
+        data.ownerItemId.size() <= 128 &&
+        data.name is string &&
+        data.name.size() <= 256 &&
+        data.width is number &&
+        data.width >= 1 &&
+        data.width <= 4096 &&
+        data.height is number &&
+        data.height >= 1 &&
+        data.height <= 4096 &&
+        data.sizeBytes is number &&
+        data.sizeBytes >= 1 &&
+        data.sizeBytes <= 716800 &&
+        data.createdAt is number &&
+        data.createdAt >= 0 &&
+        (
+          (
+            data.mimeType == 'image/jpeg' &&
+            !('encryptionVersion' in data) &&
+            !('ivBase64' in data) &&
+            !('ciphertextBase64' in data) &&
+            data.dataUrl is string &&
+            data.dataUrl.size() >= 20 &&
+            data.dataUrl.size() <= 980000 &&
+            data.dataUrl.matches('^data:image/jpeg;base64,.*$')
+          ) ||
+          (
+            data.mimeType == 'application/octet-stream' &&
+            data.dataUrl == '' &&
+            'encryptionVersion' in data &&
+            data.encryptionVersion == 1 &&
+            'ivBase64' in data &&
+            data.ivBase64 is string &&
+            data.ivBase64.size() >= 12 &&
+            data.ivBase64.size() <= 64 &&
+            'ciphertextBase64' in data &&
+            data.ciphertextBase64 is string &&
+            data.ciphertextBase64.size() >= 16 &&
+            data.ciphertextBase64.size() <= 980000
+          )
+        );
+    }
+
+    match /users/{userId}/items/{itemId} {
+      allow get: if isOwner(userId) && isValidId(itemId);
+      allow list: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidId(itemId) && isValidWorkspaceItem(incoming(), itemId);
+      allow update: if isOwner(userId) &&
+        isValidId(itemId) &&
+        isValidWorkspaceItem(incoming(), itemId) &&
+        incoming().id == existing().id &&
+        incoming().type == existing().type &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'title',
+          'body',
+          'tags',
+          'links',
+          'updatedAt',
+          'archivedAt',
+          'data'
+        ]);
+      allow delete: if isOwner(userId) && isValidId(itemId);
+    }
+
+    match /users/{userId}/items/{itemId}/versions/{versionId} {
+      allow get: if isOwner(userId) && isValidId(itemId) && isValidId(versionId);
+      allow list: if isOwner(userId) && isValidId(itemId);
+      allow create: if isOwner(userId) && isValidId(itemId) && isValidId(versionId) && isValidItemVersion(incoming(), itemId, versionId);
+      allow update: if false;
+      allow delete: if isOwner(userId) && isValidId(itemId) && isValidId(versionId);
+    }
+
+    function isValidCanvasElementKind(k) {
+      return k in ['image', 'text', 'swatch', 'frame', 'link'];
+    }
+
+    function isValidCanvasElement(data, boardId, elementId) {
+      return data.keys().hasAll([
+          'id',
+          'boardId',
+          'kind',
+          'x',
+          'y',
+          'width',
+          'height',
+          'rotation',
+          'zOrder',
+          'content',
+          'caption',
+          'sourceUrl',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id',
+          'boardId',
+          'kind',
+          'x',
+          'y',
+          'width',
+          'height',
+          'rotation',
+          'zOrder',
+          'parentFrameId',
+          'content',
+          'thumbnailRef',
+          'highDetail',
+          'naturalWidth',
+          'naturalHeight',
+          'aspectLocked',
+          'caption',
+          'sourceUrl',
+          'palette',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.id == elementId &&
+        isValidId(data.id) &&
+        data.boardId == boardId &&
+        isValidId(data.boardId) &&
+        data.kind is string &&
+        isValidCanvasElementKind(data.kind) &&
+        data.x is number &&
+        data.x >= -1000000 &&
+        data.x <= 1000000 &&
+        data.y is number &&
+        data.y >= -1000000 &&
+        data.y <= 1000000 &&
+        data.width is number &&
+        data.width >= 4 &&
+        data.width <= 100000 &&
+        data.height is number &&
+        data.height >= 4 &&
+        data.height <= 100000 &&
+        data.rotation is number &&
+        data.rotation >= -360 &&
+        data.rotation <= 360 &&
+        data.zOrder is number &&
+        data.zOrder >= -1000000 &&
+        data.zOrder <= 1000000 &&
+        (!('parentFrameId' in data) || data.parentFrameId == null || (data.parentFrameId is string && data.parentFrameId.size() <= 128)) &&
+        data.content is string &&
+        data.content.size() <= 20000 &&
+        (!('thumbnailRef' in data) || data.thumbnailRef == null || (data.thumbnailRef is string && data.thumbnailRef.size() <= 200)) &&
+        (!('highDetail' in data) || data.highDetail is bool) &&
+        (!('naturalWidth' in data) || (data.naturalWidth is number && data.naturalWidth >= 1 && data.naturalWidth <= 20000)) &&
+        (!('naturalHeight' in data) || (data.naturalHeight is number && data.naturalHeight >= 1 && data.naturalHeight <= 20000)) &&
+        (!('aspectLocked' in data) || data.aspectLocked is bool) &&
+        data.caption is string &&
+        data.caption.size() <= 1000 &&
+        data.sourceUrl is string &&
+        data.sourceUrl.size() <= 2000 &&
+        (!('palette' in data) || isValidStringList(data.palette, 12, 32)) &&
+        data.createdAt is number &&
+        data.createdAt >= 0 &&
+        data.updatedAt is number &&
+        data.updatedAt >= 0;
+    }
+
+    match /users/{userId}/items/{itemId}/elements/{elementId} {
+      allow get: if isOwner(userId) && isValidId(itemId) && isValidId(elementId);
+      allow list: if isOwner(userId) && isValidId(itemId);
+      allow create: if isOwner(userId) && isValidId(itemId) && isValidId(elementId) && isValidCanvasElement(incoming(), itemId, elementId);
+      allow update: if isOwner(userId) &&
+        isValidId(itemId) &&
+        isValidId(elementId) &&
+        isValidCanvasElement(incoming(), itemId, elementId) &&
+        incoming().id == existing().id &&
+        incoming().boardId == existing().boardId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'kind',
+          'x',
+          'y',
+          'width',
+          'height',
+          'rotation',
+          'zOrder',
+          'parentFrameId',
+          'content',
+          'thumbnailRef',
+          'highDetail',
+          'naturalWidth',
+          'naturalHeight',
+          'aspectLocked',
+          'caption',
+          'sourceUrl',
+          'palette',
+          'updatedAt'
+        ]);
+      allow delete: if isOwner(userId) && isValidId(itemId) && isValidId(elementId);
+    }
+
+    match /users/{userId}/settings/{docId} {
+      allow get: if isOwner(userId) && isValidId(docId);
+      allow list: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidId(docId) && isValidSettingsDoc(incoming(), docId);
+      allow update: if isOwner(userId) &&
+        isValidId(docId) &&
+        isValidSettingsDoc(incoming(), docId) &&
+        incoming().key == existing().key &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['value', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(docId);
+    }
+
+    match /users/{userId}/events/{eventId} {
+      allow get: if isOwner(userId) && isValidId(eventId);
+      allow list: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidId(eventId) && isValidActivityEvent(incoming(), eventId);
+      allow update: if isOwner(userId) &&
+        isValidId(eventId) &&
+        isValidActivityEvent(incoming(), eventId) &&
+        incoming().id == existing().id &&
+        incoming().type == existing().type &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'timestamp',
+          'dateIso',
+          'itemId',
+          'itemTitle',
+          'fromStage',
+          'toStage',
+          'subtaskTitle',
+          'minutes',
+          'dueDateAtCompletion',
+          'subjectId',
+          'subjectTitle',
+          'deckId'
+        ]);
+      allow delete: if isOwner(userId) && isValidId(eventId);
+    }
+
+    match /users/{userId}/images/{imageId} {
+      allow get: if isOwner(userId) && isValidId(imageId);
+      allow list: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidId(imageId) && isValidStoredImage(incoming(), imageId);
+      allow update: if isOwner(userId) &&
+        isValidId(imageId) &&
+        isValidStoredImage(incoming(), imageId) &&
+        incoming().id == existing().id &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'ownerItemId',
+          'name',
+          'mimeType',
+          'width',
+          'height',
+          'sizeBytes',
+          'dataUrl',
+          'encryptionVersion',
+          'ivBase64',
+          'ciphertextBase64'
+        ]);
+      allow delete: if isOwner(userId) && isValidId(imageId);
+    }
+  }
+}

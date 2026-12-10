@@ -1,0 +1,6 @@
+{
+  "name": "Atelier Board",
+  "description": "Translucent editorial Kanban task board with drag-and-drop workflows, custom tags, automated column transitions, real-time WebSocket sync, and customizable glassmorphic aesthetics.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

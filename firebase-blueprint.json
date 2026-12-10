@@ -1,0 +1,437 @@
+{
+  "entities": {
+    "WorkspaceItem": {
+      "title": "WorkspaceItem",
+      "description": "A unified Atelier Board workspace item across cards, notes, ideas, moodboards, prompts, projects, skills, roadmaps, subjects, decks, habits, decisions, productions, scenes, shots, takes, and Bible entries.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Unique item identifier matching the document ID."
+        },
+        "type": {
+          "type": "string",
+          "enum": [
+            "card",
+            "idea",
+            "note",
+            "moodboard",
+            "prompt",
+            "chain",
+            "project",
+            "skill",
+            "roadmap",
+            "habit",
+            "decision",
+            "subject",
+            "deck",
+            "template",
+            "production",
+            "scene",
+            "shot",
+            "take",
+            "character",
+            "location",
+            "look",
+            "recipe",
+            "failure",
+            "journal_entry",
+            "screenplay",
+            "prop"
+          ],
+          "description": "Discriminator identifying the item room and data shape."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 500,
+          "description": "Item title."
+        },
+        "body": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 900000,
+          "description": "Plain text, markdown, or Fountain script body."
+        },
+        "tags": {
+          "type": "array",
+          "description": "Normalized plain-text tags (max 20)."
+        },
+        "links": {
+          "type": "array",
+          "description": "Outgoing linked item IDs (max 200)."
+        },
+        "createdAt": {
+          "type": "number",
+          "description": "Creation epoch timestamp in milliseconds."
+        },
+        "updatedAt": {
+          "type": "number",
+          "description": "Last modification epoch timestamp in milliseconds."
+        },
+        "archivedAt": {
+          "type": "number",
+          "description": "Archive epoch timestamp in milliseconds, or null when active."
+        },
+        "data": {
+          "type": "object",
+          "description": "Room-specific structured payload, or { encryptedPayload } when Journal end-to-end encryption is active."
+        }
+      },
+      "required": [
+        "id",
+        "type",
+        "title",
+        "body",
+        "tags",
+        "links",
+        "createdAt",
+        "updatedAt",
+        "archivedAt",
+        "data"
+      ]
+    },
+    "ItemVersion": {
+      "title": "ItemVersion",
+      "description": "Manual snapshot of a workspace item created on explicit Save version or Restore.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "itemId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "timestamp": {
+          "type": "number"
+        },
+        "summary": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "kind": {
+          "type": "string",
+          "enum": ["manual", "auto"],
+          "description": "Optional discriminator for manual vs automatic snapshot."
+        },
+        "snapshot": {
+          "type": "object",
+          "description": "Frozen copy of the WorkspaceItem at version capture time."
+        }
+      },
+      "required": [
+        "id",
+        "itemId",
+        "timestamp",
+        "summary",
+        "snapshot"
+      ]
+    },
+    "SettingsDoc": {
+      "title": "SettingsDoc",
+      "description": "User workspace settings document (theme, board columns/WIP limits, categories, card templates, film grammar lists, saved views, study counters).",
+      "type": "object",
+      "properties": {
+        "key": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "value": {
+          "type": "object",
+          "description": "Settings payload stored for the setting key."
+        },
+        "updatedAt": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "key",
+        "value",
+        "updatedAt"
+      ]
+    },
+    "ActivityEvent": {
+      "title": "ActivityEvent",
+      "description": "Batched activity log entry used for activity grids and streaks.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "type": {
+          "type": "string",
+          "enum": [
+            "created",
+            "moved",
+            "completed",
+            "reopened",
+            "checklist_checked",
+            "checklist_unchecked",
+            "edited",
+            "archived",
+            "focus_finished",
+            "habit_completed",
+            "flashcard_reviewed",
+            "journal_entry_logged"
+          ]
+        },
+        "timestamp": {
+          "type": "number"
+        },
+        "dateIso": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "itemId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "itemTitle": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "fromStage": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "toStage": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "subtaskTitle": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "minutes": {
+          "type": "number"
+        },
+        "dueDateAtCompletion": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "subjectId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "subjectTitle": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "deckId": {
+          "type": "string",
+          "maxLength": 128
+        }
+      },
+      "required": [
+        "id",
+        "type",
+        "timestamp",
+        "dateIso",
+        "itemId"
+      ]
+    },
+    "StoredImage": {
+      "title": "StoredImage",
+      "description": "Single compressed JPEG image (max 1200px or 600px thumbnail, <= 700 KB binary) stored separately from item documents.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerItemId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 256
+        },
+        "mimeType": {
+          "type": "string",
+          "enum": ["image/jpeg", "application/octet-stream"]
+        },
+        "width": {
+          "type": "number"
+        },
+        "height": {
+          "type": "number"
+        },
+        "sizeBytes": {
+          "type": "number"
+        },
+        "dataUrl": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 980000
+        },
+        "encryptionVersion": {
+          "type": "number"
+        },
+        "ivBase64": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "ciphertextBase64": {
+          "type": "string",
+          "maxLength": 980000
+        },
+        "createdAt": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "id",
+        "ownerItemId",
+        "name",
+        "mimeType",
+        "width",
+        "height",
+        "sizeBytes",
+        "dataUrl",
+        "createdAt"
+      ]
+    },
+    "CanvasElement": {
+      "title": "CanvasElement",
+      "description": "Freeform spatial element stored under users/{userId}/items/{itemId}/elements/{elementId} for a Canvas board.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "boardId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "kind": {
+          "type": "string",
+          "enum": ["image", "text", "swatch", "frame", "link"]
+        },
+        "x": { "type": "number" },
+        "y": { "type": "number" },
+        "width": { "type": "number" },
+        "height": { "type": "number" },
+        "rotation": { "type": "number" },
+        "zOrder": { "type": "number" },
+        "parentFrameId": {
+          "type": ["string", "null"],
+          "maxLength": 128
+        },
+        "content": {
+          "type": "string",
+          "maxLength": 20000
+        },
+        "thumbnailRef": {
+          "type": ["string", "null"],
+          "maxLength": 200
+        },
+        "highDetail": {
+          "type": "boolean"
+        },
+        "naturalWidth": {
+          "type": "number"
+        },
+        "naturalHeight": {
+          "type": "number"
+        },
+        "aspectLocked": {
+          "type": "boolean"
+        },
+        "caption": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "sourceUrl": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "palette": {
+          "type": "array",
+          "maxItems": 12
+        },
+        "createdAt": { "type": "number" },
+        "updatedAt": { "type": "number" }
+      },
+      "required": [
+        "id",
+        "boardId",
+        "kind",
+        "x",
+        "y",
+        "width",
+        "height",
+        "rotation",
+        "zOrder",
+        "content",
+        "caption",
+        "sourceUrl",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/items/{itemId}": {
+      "schema": {
+        "$ref": "#/entities/WorkspaceItem"
+      },
+      "description": "All user-owned workspace items across every room."
+    },
+    "/users/{userId}/items/{itemId}/versions/{versionId}": {
+      "schema": {
+        "$ref": "#/entities/ItemVersion"
+      },
+      "description": "Manual version history snapshots for an item."
+    },
+    "/users/{userId}/items/{itemId}/elements/{elementId}": {
+      "schema": {
+        "$ref": "#/entities/CanvasElement"
+      },
+      "description": "Spatial elements on an infinite Canvas board."
+    },
+    "/users/{userId}/settings/{docId}": {
+      "schema": {
+        "$ref": "#/entities/SettingsDoc"
+      },
+      "description": "User workspace settings documents."
+    },
+    "/users/{userId}/events/{eventId}": {
+      "schema": {
+        "$ref": "#/entities/ActivityEvent"
+      },
+      "description": "User activity log entries."
+    },
+    "/users/{userId}/images/{imageId}": {
+      "schema": {
+        "$ref": "#/entities/StoredImage"
+      },
+      "description": "Compressed JPEG image documents referenced via file://{imageId}."
+    }
+  }
+}
